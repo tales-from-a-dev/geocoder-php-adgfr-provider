@@ -10,7 +10,7 @@ declare(strict_types=1);
  * @license    MIT License
  */
 
-namespace Geocoder\Provider\Nominatim\Tests;
+namespace Geocoder\Provider\Adgfr\Tests;
 
 use Geocoder\IntegrationTest\ProviderIntegrationTest;
 use Geocoder\Provider\Adgfr\Adgfr;
