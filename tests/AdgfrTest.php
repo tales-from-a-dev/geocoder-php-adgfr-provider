@@ -14,6 +14,7 @@ use Geocoder\Provider\Adgfr\Enum\Type;
 use Geocoder\Provider\Adgfr\Model\AdgfrAddress;
 use Geocoder\Query\GeocodeQuery;
 use Geocoder\Query\ReverseQuery;
+use Psr\Http\Message\RequestInterface;
 
 final class AdgfrTest extends BaseTestCase
 {
@@ -67,7 +68,7 @@ final class AdgfrTest extends BaseTestCase
         $this->assertInstanceOf(Address::class, $address);
         $this->assertSame('20', $address->getStreetNumber());
         $this->assertSame('Avenue Kléber', $address->getStreetName());
-        $this->assertSame('75016', $address->getPostalCode());
+        $this->assertSame('75116', $address->getPostalCode());
         $this->assertSame('Paris', $address->getLocality());
     }
 
@@ -85,7 +86,7 @@ final class AdgfrTest extends BaseTestCase
         $this->assertInstanceOf(Address::class, $address);
         $this->assertNull($address->getStreetNumber());
         $this->assertSame('Avenue Kléber', $address->getStreetName());
-        $this->assertSame('75016', $address->getPostalCode());
+        $this->assertSame('75116', $address->getPostalCode());
         $this->assertSame('Paris', $address->getLocality());
     }
 
@@ -127,6 +128,89 @@ final class AdgfrTest extends BaseTestCase
         $this->assertSame('75007', $address->getPostalCode());
         $this->assertSame('Paris', $address->getLocality());
         $this->assertSame('FR', $address->getCountry()->getCode());
+    }
+
+    public function testReverseStreetUsesNameAsStreetName(): void
+    {
+        $body = <<<'JSON'
+            {"features": [{"geometry": {"coordinates": [2.308628, 48.850699]}, "properties": {"type": "street", "name": "Avenue de Ségur", "postcode": "75007", "citycode": "75107", "city": "Paris", "id": "75107_8909"}}]}
+            JSON;
+        $provider = new Adgfr($this->getMockedHttpClient($body));
+
+        $results = $provider->reverseQuery(ReverseQuery::fromCoordinates(48.850699, 2.308628));
+
+        $this->assertSame('Avenue de Ségur', $results->first()->getStreetName());
+    }
+
+    public function testGeocodeLimitIsCapped(): void
+    {
+        $params = [];
+        $provider = $this->createProviderCapturingParams($params);
+        $query = GeocodeQuery::create('paris')->withLimit(100);
+
+        $provider->geocodeQuery($query);
+
+        $this->assertSame('50', $params['limit']);
+    }
+
+    public function testReverseLimitIsCapped(): void
+    {
+        $params = [];
+        $provider = $this->createProviderCapturingParams($params);
+        $query = ReverseQuery::fromCoordinates(48.850699, 2.308628)->withLimit(100);
+
+        $provider->reverseQuery($query);
+
+        $this->assertSame('50', $params['limit']);
+    }
+
+    public function testReverseForwardsDepcode(): void
+    {
+        $params = [];
+        $provider = $this->createProviderCapturingParams($params);
+        $query = ReverseQuery::fromCoordinates(48.850699, 2.308628)->withData('depcode', '31');
+
+        $provider->reverseQuery($query);
+
+        $this->assertSame('31', $params['depcode']);
+    }
+
+    public function testGeocodeWithUnsupportedIndex(): void
+    {
+        $provider = new Adgfr($this->getMockedHttpClient());
+        $query = GeocodeQuery::create('mairie blagnac')->withData('index', 'poi');
+
+        $this->expectException(UnsupportedOperation::class);
+        $this->expectExceptionMessage('The Adgfr provider only supports the "address" index.');
+
+        $provider->geocodeQuery($query);
+    }
+
+    public function testReverseWithUnsupportedIndex(): void
+    {
+        $provider = new Adgfr($this->getMockedHttpClient());
+        $query = ReverseQuery::fromCoordinates(48.850699, 2.308628)->withData('index', 'parcel');
+
+        $this->expectException(UnsupportedOperation::class);
+        $this->expectExceptionMessage('The Adgfr provider only supports the "address" index.');
+
+        $provider->reverseQuery($query);
+    }
+
+    /**
+     * @param array<string, string> $params
+     */
+    private function createProviderCapturingParams(array &$params): Adgfr
+    {
+        $httpClient = $this->getMockedHttpClientCallback(
+            static function (RequestInterface $request) use (&$params): string {
+                parse_str($request->getUri()->getQuery(), $params);
+
+                return '{"features": []}';
+            }
+        );
+
+        return new Adgfr($httpClient);
     }
 
     public function testGeocodeWithLocalhostIPv4(): void

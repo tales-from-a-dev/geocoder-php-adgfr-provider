@@ -21,6 +21,9 @@ final class Adgfr extends AbstractHttpProvider
     final public const PROVIDER_NAME = 'adgfr';
     final public const API_URL = 'https://data.geopf.fr/geocodage';
 
+    private const INDEX_ADDRESS = 'address';
+    private const MAX_LIMIT = 50;
+
     public function geocodeQuery(GeocodeQuery $query): Collection
     {
         // This API doesn't handle IPs
@@ -33,8 +36,8 @@ final class Adgfr extends AbstractHttpProvider
             self::API_URL,
             http_build_query([
                 'q' => $query->getText(),
-                'index' => $query->getData('index'),
-                'limit' => $query->getLimit(),
+                'index' => $this->getIndex($query),
+                'limit' => min($query->getLimit(), self::MAX_LIMIT),
                 'lat' => $query->getData('lat'),
                 'lon' => $query->getData('lon'),
                 'postcode' => $query->getData('postcode'),
@@ -57,10 +60,11 @@ final class Adgfr extends AbstractHttpProvider
             http_build_query([
                 'lat' => $coordinates->getLatitude(),
                 'lon' => $coordinates->getLongitude(),
-                'index' => $query->getData('index'),
-                'limit' => $query->getLimit(),
+                'index' => $this->getIndex($query),
+                'limit' => min($query->getLimit(), self::MAX_LIMIT),
                 'postcode' => $query->getData('postcode'),
                 'citycode' => $query->getData('citycode'),
+                'depcode' => $query->getData('depcode'),
                 'type' => Type::tryFrom($query->getData('type', ''))?->value,
             ], '', '&', \PHP_QUERY_RFC3986)
         );
@@ -71,6 +75,17 @@ final class Adgfr extends AbstractHttpProvider
     public function getName(): string
     {
         return self::PROVIDER_NAME;
+    }
+
+    private function getIndex(GeocodeQuery|ReverseQuery $query): ?string
+    {
+        $index = $query->getData('index');
+
+        if (null !== $index && self::INDEX_ADDRESS !== $index) {
+            throw new UnsupportedOperation('The Adgfr provider only supports the "address" index.');
+        }
+
+        return $index;
     }
 
     private function executeQuery(string $url): AddressCollection
@@ -94,12 +109,13 @@ final class Adgfr extends AbstractHttpProvider
     private function jsonResultToLocation(\stdClass $feature): Location
     {
         [$longitude, $latitude] = $feature->geometry->coordinates;
+        $streetName = Type::Street->value === $feature->properties->type ? $feature->properties->name : null;
 
         $builder = new AddressBuilder($this->getName());
         $builder
             ->setCoordinates($latitude, $longitude)
             ->setStreetNumber($feature->properties->housenumber ?? null)
-            ->setStreetName($feature->properties->street ?? null)
+            ->setStreetName($feature->properties->street ?? $streetName)
             ->setPostalCode($feature->properties->postcode ?? null)
             ->setLocality($feature->properties->city ?? null)
             ->setCountry('France')
