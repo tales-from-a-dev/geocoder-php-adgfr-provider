@@ -18,9 +18,9 @@ use Psr\Http\Message\RequestInterface;
 
 final class AdgfrTest extends BaseTestCase
 {
-    protected function getCacheDir(): ?string
+    protected function getCacheDir(): string
     {
-        return null;
+        return __DIR__.'/.cached_responses';
     }
 
     public function testGetName(): void
