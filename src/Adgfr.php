@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Geocoder\Provider\Adgfr;
 
 use Geocoder\Collection;
+use Geocoder\Exception\InvalidArgument;
 use Geocoder\Exception\InvalidServerResponse;
 use Geocoder\Exception\UnsupportedOperation;
 use Geocoder\Http\Provider\AbstractHttpProvider;
@@ -43,7 +44,7 @@ final class Adgfr extends AbstractHttpProvider
                 'postcode' => $query->getData('postcode'),
                 'citycode' => $query->getData('citycode'),
                 'depcode' => $query->getData('depcode'),
-                'type' => Type::tryFrom($query->getData('type', ''))?->value,
+                'type' => $this->getType($query),
             ], '', '&', \PHP_QUERY_RFC3986)
         );
 
@@ -65,7 +66,7 @@ final class Adgfr extends AbstractHttpProvider
                 'postcode' => $query->getData('postcode'),
                 'citycode' => $query->getData('citycode'),
                 'depcode' => $query->getData('depcode'),
-                'type' => Type::tryFrom($query->getData('type', ''))?->value,
+                'type' => $this->getType($query),
             ], '', '&', \PHP_QUERY_RFC3986)
         );
 
@@ -86,6 +87,21 @@ final class Adgfr extends AbstractHttpProvider
         }
 
         return $index;
+    }
+
+    private function getType(GeocodeQuery|ReverseQuery $query): ?string
+    {
+        $type = $query->getData('type');
+
+        if (null === $type || $type instanceof Type) {
+            return $type?->value;
+        }
+
+        if (!\is_string($type) || null === Type::tryFrom($type)) {
+            throw new InvalidArgument(\sprintf('The "type" option must be a "%s" case or one of "%s".', Type::class, implode('", "', array_column(Type::cases(), 'value'))));
+        }
+
+        return $type;
     }
 
     private function executeQuery(string $url): AddressCollection

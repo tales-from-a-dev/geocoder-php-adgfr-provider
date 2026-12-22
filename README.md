@@ -42,7 +42,7 @@ See the [Geocoder PHP README file](https://github.com/geocoder-php/Geocoder/blob
 
 Pass these with `withData()`:
 
-- `type` (forward and reverse): `housenumber`, `street`, `locality` or `municipality`. Any other string is ignored.
+- `type` (forward and reverse): a `Geocoder\Provider\Adgfr\Enum\Type` case or its value (`housenumber`, `street`, `locality` or `municipality`). Anything else throws an `InvalidArgument` exception.
 - `postcode` (forward and reverse): restricts the results to a postal code.
 - `citycode` (forward and reverse): restricts the results to an INSEE city code.
 - `depcode` (forward and reverse): restricts the results to a department code.

@@ -198,6 +198,81 @@ final class AdgfrTest extends BaseTestCase
     }
 
     /**
+     * @dataProvider provideTypes
+     */
+    public function testGeocodeForwardsType(string|Type $type): void
+    {
+        $params = [];
+        $provider = $this->createProviderCapturingParams($params);
+        $query = GeocodeQuery::create('paris')->withData('type', $type);
+
+        $provider->geocodeQuery($query);
+
+        $this->assertSame('street', $params['type']);
+    }
+
+    /**
+     * @dataProvider provideTypes
+     */
+    public function testReverseForwardsType(string|Type $type): void
+    {
+        $params = [];
+        $provider = $this->createProviderCapturingParams($params);
+        $query = ReverseQuery::fromCoordinates(48.850699, 2.308628)->withData('type', $type);
+
+        $provider->reverseQuery($query);
+
+        $this->assertSame('street', $params['type']);
+    }
+
+    /**
+     * @return iterable<string, array{string|Type}>
+     */
+    public static function provideTypes(): iterable
+    {
+        yield 'string' => ['street'];
+        yield 'enum' => [Type::Street];
+    }
+
+    /**
+     * @dataProvider provideInvalidTypes
+     */
+    public function testGeocodeWithInvalidType(mixed $type): void
+    {
+        $provider = new Adgfr($this->getMockedHttpClient());
+        $query = GeocodeQuery::create('paris')->withData('type', $type);
+
+        $this->expectException(InvalidArgument::class);
+        $this->expectExceptionMessage('The "type" option must be');
+
+        $provider->geocodeQuery($query);
+    }
+
+    /**
+     * @dataProvider provideInvalidTypes
+     */
+    public function testReverseWithInvalidType(mixed $type): void
+    {
+        $provider = new Adgfr($this->getMockedHttpClient());
+        $query = ReverseQuery::fromCoordinates(48.850699, 2.308628)->withData('type', $type);
+
+        $this->expectException(InvalidArgument::class);
+        $this->expectExceptionMessage('The "type" option must be');
+
+        $provider->reverseQuery($query);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function provideInvalidTypes(): iterable
+    {
+        yield 'unknown value' => ['steet'];
+        yield 'empty string' => [''];
+        yield 'not a string' => [1];
+    }
+
+    /**
      * @param array<string, string> $params
      */
     private function createProviderCapturingParams(array &$params): Adgfr
